@@ -1,22 +1,32 @@
-## Step-by-Step MikroTik SNMP v3 Configuration
+# Step-by-Step MikroTik SNMP v3 Configuration
 
-### 1. Firewall Configuration (Access Rules)
-Add filtering rules to allow SNMP traffic (UDP 161) and ICMP exclusively from your monitoring server IP address:
-* Navigate to **IP -> Firewall -> Filter Rules -> Add (+)**.
-* Create the UDP rule: `Chain: input`, `Protocol: 17 (udp)`, `Dst. Port: 161`, `Src. Address: <YOUR_ZABBIX_SERVER_IP>`, `Action: accept`.
-* Create the ICMP rule: `Chain: input`, `Protocol: 1 (icmp)`, `Src. Address: <YOUR_ZABBIX_SERVER_IP>`, `Action: accept`.
-* **Important:** Move these rules to the very top of the list (above any default `drop` rules).
+This guide walks through configuring **SNMP v3 (`authPriv`)** on **MikroTik RouterOS v7.x** and connecting the device to **Zabbix 7.0 LTS** using the built-in **`MikroTik by SNMP`** template.
 
-### 2. SNMP v3 Security Profiles
-Configure a secure user profile within the SNMP settings:
-* Go to **IP -> SNMP -> Communities** (or user settings).
-* Set a user/community name (e.g., `zabbix_secure_user`).
-* Restrict access by the monitoring server's IP address (`Src. Address`).
-* Security Level: select `authPriv` (authentication + encryption).
-* Protocols: `SHA1` for authentication and `AES` for encryption.
-* *Note: Use strong, unique passwords; never leave default values.*
+> **Compatibility Note:** RouterOS v7 supports `SHA256` authentication. If you are running **RouterOS v6.x**, replace `SHA256` with `SHA1` in both MikroTik and Zabbix configurations.
 
-### 3. Unique Engine ID Generation
-A unique Engine ID is required for proper SNMP v3 operation on RouterOS:
-* The format typically consists of the prefix `0x80000150` combined with the device's serial number (MAC address).
-* Retrieve the serial number via the terminal using the command: `/system routerboard print`.
+---
+
+## 1. Firewall Configuration (Access Rules)
+
+Restrict SNMP traffic (`UDP 161`) and ICMP exclusively to your Zabbix Server / Proxy IP address.
+
+### Via WinBox / WebFig
+1. Navigate to **IP → Firewall → Filter Rules → Add (+)**.
+2. **Allow SNMP v3:**
+   - **Chain:** `input`
+   - **Protocol:** `17 (udp)`
+   - **Dst. Port:** `161`
+   - **Src. Address:** `<YOUR_ZABBIX_SERVER_IP>`
+   - **Action:** `accept`
+3. **Allow ICMP (optional, for availability checks):**
+   - **Chain:** `input`
+   - **Protocol:** `1 (icmp)`
+   - **Src. Address:** `<YOUR_ZABBIX_SERVER_IP>`
+   - **Action:** `accept`
+4. **Important:** Move both rules above any default `drop` rules on the `input` chain.
+
+### Via CLI
+```routeros
+/ip firewall filter
+add chain=input protocol=udp dst-port=161 src-address=<YOUR_ZABBIX_SERVER_IP> action=accept comment="Allow SNMPv3 from Zabbix"
+add chain=input protocol=icmp src-address=<YOUR_ZABBIX_SERVER_IP> action=accept comment="Allow ICMP from Zabbix"
